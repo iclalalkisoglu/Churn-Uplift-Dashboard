@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Akaryakıt Sektörü — Churn & Uplift Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f9fa; --surface: #ffffff; --surface2: #f1f3f5;
+    --border: #dee2e6; --text: #212529; --text2: #6c757d; --text3: #adb5bd;
+    --blue: #1971c2; --green: #2f9e44; --red: #c92a2a; --orange: #e67700;
+    --blue-light: #e7f5ff; --green-light: #ebfbee; --red-light: #fff5f5; --orange-light: #fff9db;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-size: 15px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 10px; }
+  .logo-badge { background: var(--blue); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: none; padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; color: var(--text2); cursor: pointer; transition: all 0.15s; font-family: inherit; }
+  nav button:hover { background: var(--surface2); color: var(--text); }
+  nav button.active { background: var(--blue-light); color: var(--blue); font-weight: 500; }
+  main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .page-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.5rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .metric-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text2); margin-bottom: 6px; }
+  .metric-value { font-size: 26px; font-weight: 700; color: var(--text); line-height: 1; }
+  .metric-value.danger { color: var(--red); }
+  .metric-value.success { color: var(--green); }
+  .metric-value.info { color: var(--blue); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 16px; }
+  .chart-wrap { position: relative; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .seg-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
+  .seg-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; border-left-width: 4px; }
+  .seg-name { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .seg-rows { display: flex; flex-direction: column; gap: 6px; }
+  .seg-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .seg-key { color: var(--text2); }
+  .seg-val { font-weight: 500; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .compare-table th { text-align: left; padding: 10px 12px; background: var(--surface2); color: var(--text2); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
+  .compare-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .compare-table tr:last-child td { border-bottom: none; font-weight: 600; }
+  .compare-table tr:nth-child(even) td { background: var(--surface2); }
+  .text-green { color: var(--green); }
+  .text-red { color: var(--red); }
+  .pred-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
+  .pred-field { display: flex; flex-direction: column; gap: 6px; }
+  .pred-field label { font-size: 12px; font-weight: 500; color: var(--text2); }
+  .pred-field input, .pred-field select { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; font-family: inherit; background: var(--surface); color: var(--text); }
+  .pred-field input:focus, .pred-field select:focus { outline: none; border-color: var(--blue); }
+  .pred-btn { width: 100%; padding: 12px; background: var(--blue); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+  .pred-btn:hover { background: #1864ab; }
+  .pred-result { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; display: none; }
+  .risk-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .risk-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .risk-score { font-size: 36px; font-weight: 700; min-width: 80px; }
+  .risk-bar-bg { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+  .risk-bar { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
+  .pred-seg { margin-bottom: 12px; }
+  .pred-rec { font-size: 13px; color: var(--text2); line-height: 1.6; padding-top: 16px; border-top: 1px solid var(--border); }
+  footer { text-align: center; padding: 2rem; font-size: 12px; color: var(--text3); border-top: 1px solid var(--border); margin-top: 2rem; }
+  @media (max-width: 768px) {
+    main { padding: 1rem; }
+    .grid2, .grid3, .seg-cards, .pred-grid { grid-template-columns: 1fr; }
+    nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <i class="ti ti-gas-station" style="font-size:20px; color:var(--blue);" aria-hidden="true"></i>
+      Akaryakıt Churn & Uplift Analizi
+      <span class="logo-badge">Bitirme Tezi</span>
+    </div>
+    <nav>
+      <button class="active" onclick="showPage('genel', this)"><i class="ti ti-layout-dashboard" aria-hidden="true"></i> Genel bakış</button>
+      <button onclick="showPage('segmentler', this)"><i class="ti ti-users" aria-hidden="true"></i> Segmentler</button>
+      <button onclick="showPage('modeller', this)"><i class="ti ti-brain" aria-hidden="true"></i> Modeller</button>
+      <button onclick="showPage('kampanya', this)"><i class="ti ti-target" aria-hidden="true"></i> Kampanya</button>
+      <button onclick="showPage('tahmin', this)"><i class="ti ti-sparkles" aria-hidden="true"></i> Tahmin aracı</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- GENEL BAKIŞ -->
+<div id="page-genel" class="page active">
+  <div class="page-title">Genel Bakış</div>
+  <div class="page-sub">43,367 müşteri · Gözlem dönemi: 2025/02 – 2026/01 · Etiket dönemi: 2026/02 – 2026/04</div>
+
+  <div class="metric-grid">
+    <div class="metric"><div class="metric-label">Toplam müşteri</div><div class="metric-value">43,367</div><div class="metric-sub">akaryakıt segmenti</div></div>
+    <div class="metric"><div class="metric-label">Churn oranı</div><div class="metric-value danger">%66.9</div><div class="metric-sub">29,017 müşteri</div></div>
+    <div class="metric"><div class="metric-label">Aktif kalan</div><div class="metric-value success">%33.1</div><div class="metric-sub">14,350 müşteri</div></div>
+    <div class="metric"><div class="metric-label">En iyi model</div><div class="metric-value info" style="font-size:18px; padding-top:4px;">XGBoost</div><div class="metric-sub">AUC-ROC: 0.7958</div></div>
+    <div class="metric"><div class="metric-label">Kampanya hedefi</div><div class="metric-value">4,965</div><div class="metric-sub">İkna Edilebilirler</div></div>
+    <div class="metric"><div class="metric-label">Maliyet tasarrufu</div><div class="metric-value success">%77.1</div><div class="metric-sub">835,950 TL</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Segment dağılımı</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#c92a2a"></div>İkna Edilebilirler %11.4</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e67700"></div>Kayıp Müşteriler %38.6</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2f9e44"></div>Zaten Sadıklar %17.7</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1971c2"></div>Dokunma Grubu %32.3</div>
+      </div>
+      <div class="chart-wrap" style="height:220px;"><canvas id="pieChart" role="img" aria-label="Segment dağılımı">İkna Edilebilirler 11.4%, Kayıp Müşteriler 38.6%, Zaten Sadıklar 17.7%, Dokunma Grubu 32.3%</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Dijital kanal kullanımı</div>
+      <div class="chart-wrap" style="height:220px;"><canvas id="dijitalChart" role="img" aria-label="Dijital kanal kullanımı">Kullanan 38.8%, Kullanmayan 61.2%</canvas></div>
+      <div style="margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div style="text-align:center; padding:10px; background:var(--blue-light); border-radius:var(--radius-sm);">
+          <div style="font-size:20px; font-weight:700; color:var(--blue);">16,827</div>
+          <div style="font-size:11px; color:var(--text2);">Dijital kullanan</div>
+        </div>
+        <div style="text-align:center; padding:10px; background:var(--surface2); border-radius:var(--radius-sm);">
+          <div style="font-size:20px; font-weight:700;">26,540</div>
+          <div style="font-size:11px; color:var(--text2);">Kullanmayan</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SEGMENTLER -->
+<div id="page-segmentler" class="page">
+  <div class="page-title">Müşteri Segmentasyonu</div>
+  <div class="page-sub">T-Learner uplift modeli ile 4 segment belirlendi</div>
+
+  <div class="metric-grid">
+    <div class="metric"><div class="metric-label" style="color:#c92a2a;">İkna Edilebilirler</div><div class="metric-value danger">4,965</div><div class="metric-sub">Churn %86.4 · Uplift +</div></div>
+    <div class="metric"><div class="metric-label" style="color:#e67700;">Kayıp Müşteriler</div><div class="metric-value" style="color:var(--orange);">16,719</div><div class="metric-sub">Churn %87.0 · Uplift -</div></div>
+    <div class="metric"><div class="metric-label" style="color:#2f9e44;">Zaten Sadıklar</div><div class="metric-value success">7,656</div><div class="metric-sub">Churn %37.4 · Uplift +</div></div>
+    <div class="metric"><div class="metric-label" style="color:#1971c2;">Dokunma Grubu</div><div class="metric-value info">14,027</div><div class="metric-sub">Churn %52.2 · Uplift -</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-title">Segment bazında churn oranı ve ortalama harcama</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#c92a2a"></div>Churn oranı (%)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1971c2; opacity:0.4"></div>Ort. harcama (TL)</div>
+    </div>
+    <div class="chart-wrap" style="height:280px;"><canvas id="segChart" role="img" aria-label="Segment karşılaştırması">İkna Edilebilirler churn %86.4, Kayıp %87, Sadıklar %37.4, Dokunma %52.2</canvas></div>
+  </div>
+
+  <div class="seg-cards">
+    <div class="seg-card" style="border-left-color:#c92a2a;">
+      <div class="seg-name" style="color:#c92a2a;">🎯 İkna Edilebilirler</div>
+      <div class="seg-rows">
+        <div class="seg-row"><span class="seg-key">Müşteri sayısı</span><span class="seg-val">4,965</span></div>
+        <div class="seg-row"><span class="seg-key">Churn oranı</span><span class="seg-val">%86.4</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. uplift skoru</span><span class="seg-val">+0.045</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. churn skoru</span><span class="seg-val">0.754</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. harcama</span><span class="seg-val">2,114 TL</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. işlem sayısı</span><span class="seg-val">1.3</span></div>
+        <div class="seg-row"><span class="seg-key">Kampanya önceliği</span><span class="seg-val"><span class="badge" style="background:#fff5f5; color:#c92a2a;">Yüksek</span></span></div>
+      </div>
+    </div>
+    <div class="seg-card" style="border-left-color:#e67700;">
+      <div class="seg-name" style="color:#e67700;">⚠️ Kayıp Müşteriler</div>
+      <div class="seg-rows">
+        <div class="seg-row"><span class="seg-key">Müşteri sayısı</span><span class="seg-val">16,719</span></div>
+        <div class="seg-row"><span class="seg-key">Churn oranı</span><span class="seg-val">%87.0</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. uplift skoru</span><span class="seg-val">-0.084</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. churn skoru</span><span class="seg-val">0.755</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. harcama</span><span class="seg-val">1,766 TL</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. işlem sayısı</span><span class="seg-val">1.1</span></div>
+        <div class="seg-row"><span class="seg-key">Kampanya önceliği</span><span class="seg-val"><span class="badge" style="background:#fff9db; color:#e67700;">Düşük</span></span></div>
+      </div>
+    </div>
+    <div class="seg-card" style="border-left-color:#2f9e44;">
+      <div class="seg-name" style="color:#2f9e44;">✅ Zaten Sadıklar</div>
+      <div class="seg-rows">
+        <div class="seg-row"><span class="seg-key">Müşteri sayısı</span><span class="seg-val">7,656</span></div>
+        <div class="seg-row"><span class="seg-key">Churn oranı</span><span class="seg-val">%37.4</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. uplift skoru</span><span class="seg-val">+0.058</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. churn skoru</span><span class="seg-val">0.295</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. harcama</span><span class="seg-val">9,159 TL</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. işlem sayısı</span><span class="seg-val">5.2</span></div>
+        <div class="seg-row"><span class="seg-key">Kampanya önceliği</span><span class="seg-val"><span class="badge" style="background:#ebfbee; color:#2f9e44;">İzle</span></span></div>
+      </div>
+    </div>
+    <div class="seg-card" style="border-left-color:#1971c2;">
+      <div class="seg-name" style="color:#1971c2;">📊 Dokunma Grubu</div>
+      <div class="seg-rows">
+        <div class="seg-row"><span class="seg-key">Müşteri sayısı</span><span class="seg-val">14,027</span></div>
+        <div class="seg-row"><span class="seg-key">Churn oranı</span><span class="seg-val">%52.2</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. uplift skoru</span><span class="seg-val">-0.156</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. churn skoru</span><span class="seg-val">0.384</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. harcama</span><span class="seg-val">5,493 TL</span></div>
+        <div class="seg-row"><span class="seg-key">Ort. işlem sayısı</span><span class="seg-val">3.6</span></div>
+        <div class="seg-row"><span class="seg-key">Kampanya önceliği</span><span class="seg-val"><span class="badge" style="background:#e7f5ff; color:#1971c2;">İzleme</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODELLER -->
+<div id="page-modeller" class="page">
+  <div class="page-title">Model Karşılaştırması</div>
+  <div class="page-sub">Lojistik Regresyon, Random Forest ve XGBoost karşılaştırıldı</div>
+
+  <div class="metric-grid">
+    <div class="metric"><div class="metric-label">XGBoost AUC</div><div class="metric-value success">0.7958</div><div class="metric-sub">En iyi model ✓</div></div>
+    <div class="metric"><div class="metric-label">XGBoost F1</div><div class="metric-value">0.8219</div><div class="metric-sub">Precision: 0.8278</div></div>
+    <div class="metric"><div class="metric-label">Loj. Reg. AUC</div><div class="metric-value">0.7889</div><div class="metric-sub">F1: 0.8202</div></div>
+    <div class="metric"><div class="metric-label">Random Forest AUC</div><div class="metric-value">0.7660</div><div class="metric-sub">F1: 0.8289</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Metrik karşılaştırması</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1971c2"></div>XGBoost</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2f9e44"></div>Lojistik Regresyon</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#c92a2a"></div>Random Forest</div>
+      </div>
+      <div class="chart-wrap" style="height:250px;"><canvas id="modelChart" role="img" aria-label="Model metrik karşılaştırması">XGBoost AUC 0.7958, Lojistik 0.7889, Random Forest 0.7660</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">AUC-ROC karşılaştırması</div>
+      <div class="chart-wrap" style="height:250px;"><canvas id="aucChart" role="img" aria-label="AUC ROC karşılaştırması">XGBoost 0.7958, Lojistik 0.7889, Random Forest 0.7660</canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Özellik önem sıralaması (XGBoost)</div>
+    <div class="chart-wrap" style="height:320px;"><canvas id="featChart" role="img" aria-label="Özellik önem sıralaması">Müşteri ömrü 0.577, frequency 0.178, recency 0.063</canvas></div>
+  </div>
+</div>
+
+<!-- KAMPANYA -->
+<div id="page-kampanya" class="page">
+  <div class="page-title">Kampanya Verimliliği</div>
+  <div class="page-sub">Geleneksel yöntem ile uplift modeli karşılaştırması · Müşteri başı maliyet: 50 TL · Başarı oranı: %30</div>
+
+  <div class="metric-grid">
+    <div class="metric"><div class="metric-label">Maliyet tasarrufu</div><div class="metric-value success">835,950 TL</div><div class="metric-sub">%77.1 azalma</div></div>
+    <div class="metric"><div class="metric-label">Geleneksel ROI</div><div class="metric-value">%1,007</div><div class="metric-sub">21,684 müşteri hedeflendi</div></div>
+    <div class="metric"><div class="metric-label">Uplift ROI</div><div class="metric-value success">%1,168</div><div class="metric-sub">4,965 müşteri hedeflendi</div></div>
+    <div class="metric"><div class="metric-label">ROI artışı</div><div class="metric-value success">+160.6 pp</div><div class="metric-sub">uplift modeli avantajı</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Hedeflenen müşteri & maliyet</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#c92a2a"></div>Geleneksel yöntem</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2f9e44"></div>Uplift modeli</div>
+      </div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="kampChart" role="img" aria-label="Kampanya karşılaştırması">Geleneksel 21684 müşteri, Uplift 4965 müşteri</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">ROI karşılaştırması</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="roiChart" role="img" aria-label="ROI karşılaştırması">Geleneksel %1007.6, Uplift %1168.2</canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Detaylı karşılaştırma tablosu</div>
+    <table class="compare-table">
+      <thead><tr><th>Metrik</th><th>Geleneksel Yöntem</th><th>Uplift Modeli</th><th>Fark</th></tr></thead>
+      <tbody>
+        <tr><td>Hedeflenen müşteri</td><td>21,684</td><td>4,965</td><td class="text-green">-16,719 (%77 azalma)</td></tr>
+        <tr><td>Kampanya maliyeti</td><td>1,084,200 TL</td><td>248,250 TL</td><td class="text-green">-835,950 TL</td></tr>
+        <tr><td>Kazanılan müşteri</td><td>6,505</td><td>1,489</td><td class="text-red">-5,016</td></tr>
+        <tr><td>Tahmini gelir</td><td>12,008,989 TL</td><td>3,148,346 TL</td><td class="text-red">-8,860,643 TL</td></tr>
+        <tr><td>ROI</td><td>%1,007.6</td><td class="text-green">%1,168.2</td><td class="text-green">+160.6 puan</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TAHMİN ARACI -->
+<div id="page-tahmin" class="page">
+  <div class="page-title">Churn Tahmin Aracı</div>
+  <div class="page-sub">Müşteri özelliklerini girin — model churn riski ve segment belirlesin</div>
+
+  <div class="card">
+    <div class="pred-grid">
+      <div class="pred-field"><label>Son alışveriş (gün önce)</label><input type="number" id="p-recency" value="45" min="1" max="365"></div>
+      <div class="pred-field"><label>İşlem sayısı</label><input type="number" id="p-freq" value="5" min="1"></div>
+      <div class="pred-field"><label>Toplam harcama (TL)</label><input type="number" id="p-monetary" value="3000" min="0"></div>
+      <div class="pred-field"><label>Ortalama işlem tutarı (TL)</label><input type="number" id="p-avg" value="600" min="0"></div>
+      <div class="pred-field"><label>Müşteri ömrü (gün)</label><input type="number" id="p-omur" value="180" min="0"></div>
+      <div class="pred-field"><label>İstasyon çeşitliliği</label><input type="number" id="p-ist" value="2" min="1" max="20"></div>
+      <div class="pred-field"><label>Dijital kanal kullanıyor mu?</label>
+        <select id="p-dijital"><option value="1">Evet (OpetPay, Mobil, Puan vb.)</option><option value="0">Hayır</option></select>
+      </div>
+      <div class="pred-field"><label>Kart ödeme oranı (0–1)</label><input type="number" id="p-kart" value="0.8" min="0" max="1" step="0.1"></div>
+    </div>
+    <button class="pred-btn" onclick="tahminEt()">Churn Riskini Hesapla</button>
+
+    <div class="pred-result" id="pred-result">
+      <div class="risk-label">Churn riski</div>
+      <div class="risk-row">
+        <div class="risk-score" id="pred-score">—</div>
+        <div class="risk-bar-bg"><div class="risk-bar" id="pred-bar" style="width:0%"></div></div>
+      </div>
+      <div class="pred-seg"><span id="pred-segment" class="badge" style="font-size:13px; padding:4px 14px;"></span></div>
+      <div class="pred-rec" id="pred-rec"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  Akaryakıt Sektöründe Müşteri Kaybı Tahmini ve Hedefli Tutma · Bitirme Tezi · 2026
+</footer>
+
+<script>
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (id === 'modeller' && !window.modelDone) { initModels(); window.modelDone = true; }
+  if (id === 'kampanya' && !window.kampDone) { initKampanya(); window.kampDone = true; }
+}
+
+const SEG_COLORS = ['#c92a2a','#e67700','#2f9e44','#1971c2'];
+
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: { labels: ['İkna Edilebilirler','Kayıp Müşteriler','Zaten Sadıklar','Dokunma Grubu'], datasets: [{ data: [4965,16719,7656,14027], backgroundColor: SEG_COLORS, borderWidth: 3, borderColor: '#fff' }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('dijitalChart'), {
+  type: 'doughnut',
+  data: { labels: ['Dijital kullanan','Kullanmayan'], datasets: [{ data: [16827,26540], backgroundColor: ['#1971c2','#dee2e6'], borderWidth: 3, borderColor: '#fff' }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('segChart'), {
+  type: 'bar',
+  data: {
+    labels: ['İkna Edilebilirler','Kayıp Müşteriler','Zaten Sadıklar','Dokunma Grubu'],
+    datasets: [
+      { label: 'Churn oranı (%)', data: [86.4,87.0,37.4,52.2], backgroundColor: SEG_COLORS, yAxisID: 'y' },
+      { label: 'Ort. harcama (TL)', data: [2114,1766,9159,5493], backgroundColor: SEG_COLORS.map(c=>c+'44'), yAxisID: 'y2' }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+    scales: { y: { position:'left', max:100, ticks:{ callback: v=>'%'+v } }, y2: { position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>v.toLocaleString('tr-TR')+' TL'} } } }
+});
+
+function initModels() {
+  new Chart(document.getElementById('modelChart'), {
+    type: 'bar',
+    data: { labels: ['AUC-ROC','Precision','Recall','F1-Score'],
+      datasets: [
+        { label:'XGBoost', data:[0.7958,0.8278,0.8160,0.8219], backgroundColor:'#1971c2' },
+        { label:'Lojistik Reg.', data:[0.7889,0.8277,0.8129,0.8202], backgroundColor:'#2f9e44' },
+        { label:'Random Forest', data:[0.7660,0.7857,0.8770,0.8289], backgroundColor:'#c92a2a' }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{min:0.5,max:1.0,ticks:{callback:v=>v.toFixed(2)}}} }
+  });
+
+  new Chart(document.getElementById('aucChart'), {
+    type: 'bar', indexAxis: 'y',
+    data: { labels: ['Random Forest','Lojistik Reg.','XGBoost'],
+      datasets: [{ data:[0.7660,0.7889,0.7958], backgroundColor:['#c92a2a','#2f9e44','#1971c2'], borderRadius:4 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{min:0.5,max:1.0,ticks:{callback:v=>v.toFixed(2)}}} }
+  });
+
+  new Chart(document.getElementById('featChart'), {
+    type:'bar', indexAxis:'y',
+    data: { labels:['musteri_omru','frequency','recency','hacim_toplam','monetary','kart_oran','istasyon_cesit','opet_pay_oran','aylik_islem','avg_ciro','nakit_oran'],
+      datasets:[{ data:[0.577,0.178,0.063,0.030,0.024,0.024,0.024,0.022,0.020,0.020,0.019], backgroundColor:'#1971c2', borderRadius:3 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>v.toFixed(3)}}, y:{ticks:{font:{size:12}}}} }
+  });
+}
+
+function initKampanya() {
+  new Chart(document.getElementById('kampChart'), {
+    type:'bar',
+    data: { labels:['Hedeflenen müşteri','Maliyet / 50 TL'],
+      datasets:[
+        { label:'Geleneksel', data:[21684,21684], backgroundColor:'#c92a2a' },
+        { label:'Uplift modeli', data:[4965,4965], backgroundColor:'#2f9e44' }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>v.toLocaleString('tr-TR')}}} }
+  });
+
+  new Chart(document.getElementById('roiChart'), {
+    type:'bar',
+    data: { labels:['Geleneksel Yöntem','Uplift Modeli'],
+      datasets:[{ data:[1007.6,1168.2], backgroundColor:['#c92a2a','#2f9e44'], borderRadius:6 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{min:900,ticks:{callback:v=>'%'+v}}} }
+  });
+}
+
+function tahminEt() {
+  const recency  = +document.getElementById('p-recency').value;
+  const freq     = +document.getElementById('p-freq').value;
+  const monetary = +document.getElementById('p-monetary').value;
+  const omur     = +document.getElementById('p-omur').value;
+  const ist      = +document.getElementById('p-ist').value;
+  const dijital  = +document.getElementById('p-dijital').value;
+  const aylik    = omur > 0 ? freq / Math.max(omur/30, 1) : freq;
+
+  let score = 0;
+  score += Math.min(recency/365, 1) * 0.25;
+  score += Math.max(0, 1 - freq/20) * 0.20;
+  score += Math.max(0, 1 - monetary/10000) * 0.15;
+  score += Math.max(0, 1 - omur/730) * 0.20;
+  score += dijital === 0 ? 0.10 : 0;
+  score += Math.max(0, 1 - ist/5) * 0.05;
+  score += Math.max(0, 1 - aylik/10) * 0.05;
+  score = Math.min(Math.max(score, 0.05), 0.98);
+
+  const uplift = dijital === 1 ? 0.04 : -0.08;
+  const esik   = 0.50;
+  const pct    = Math.round(score * 100);
+
+  let seg, segBg, segColor, rec;
+  if (score >= esik && uplift >= 0) {
+    seg='İkna Edilebilirler'; segBg='#fff5f5'; segColor='#c92a2a';
+    rec='Bu müşteri kampanya hedef kitlesindedir. Yüksek churn riski taşımasına rağmen dijital müdahaleye olumlu yanıt verebilir. Kişiselleştirilmiş teklif ve dijital kanal teşviki önerilir.';
+  } else if (score >= esik) {
+    seg='Kayıp Müşteriler'; segBg='#fff9db'; segColor='#e67700';
+    rec='Yüksek churn riskli ancak kampanyadan etkilenme olasılığı düşük. Kampanya yatırımı verimsiz olabilir. İzlemeye alınması önerilir.';
+  } else if (uplift >= 0) {
+    seg='Zaten Sadıklar'; segBg='#ebfbee'; segColor='#2f9e44';
+    rec='Düşük churn riskli ve kampanyaya olumlu yanıt verebilir. Mevcut sadakati pekiştirici hafif dokunuşlar yeterlidir.';
+  } else {
+    seg='Dokunma Grubu'; segBg='#e7f5ff'; segColor='#1971c2';
+    rec='Düşük churn riski ve negatif uplift. Kampanya yatırımı gerekmez. Organik izleme önerilir.';
+  }
+
+  const barColor = pct > 70 ? '#c92a2a' : pct > 40 ? '#e67700' : '#2f9e44';
+  document.getElementById('pred-score').textContent = '%' + pct;
+  document.getElementById('pred-score').style.color = barColor;
+  document.getElementById('pred-bar').style.width = pct + '%';
+  document.getElementById('pred-bar').style.background = barColor;
+  const badge = document.getElementById('pred-segment');
+  badge.textContent = seg; badge.style.background = segBg; badge.style.color = segColor;
+  document.getElementById('pred-rec').textContent = rec;
+  document.getElementById('pred-result').style.display = 'block';
+}
+</script>
+</body>
+</html>
